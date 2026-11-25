@@ -86,7 +86,7 @@ async function updateEvent(userId, eventId, payload) {
 async function listEventsByUser(userId) {
   const { data, error } = await getSupabase()
     .from('events')
-    .select()
+    .select('id, user_id, class_id, name, weight, grade, event_date, event_time, color, created_at, updated_at')
     .eq('user_id', userId)
     .order('event_date')
     .order('event_time')

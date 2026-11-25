@@ -17,6 +17,7 @@
 
   const state = {
     classes: [],
+    events: [],
     editing: null,
     weekdays: new Set(),
     weekdaySlots: new Map(),
@@ -41,6 +42,22 @@
     if (total <= 0) return 100;
     const pct = ((total - abs) / total) * 100;
     return Math.max(0, Math.min(100, Math.round(pct)));
+  }
+
+  function formatDate(value) {
+    const date = isoToLocalDate(value);
+    if (isNaN(date)) return '-';
+    return date.toLocaleDateString('pt-BR');
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;',
+    })[character]);
   }
 
   function renderEmpty() {
@@ -96,9 +113,15 @@
 
       const header = document.createElement('header');
       header.innerHTML = `
-        <span>${cls.name || 'Sem título'}</span>
-        <button class="btn-delete" data-action="delete" title="Remover aula">
-          <img src="../../images/trash.svg" alt="Remover" />
+        <div class="class-identity">
+          <span class="class-avatar">${escapeHtml(String(cls.name || 'A').trim().charAt(0).toUpperCase() || 'A')}</span>
+          <div>
+            <h2>${escapeHtml(cls.name || 'Sem título')}</h2>
+            <p>Aula recorrente</p>
+          </div>
+        </div>
+        <button class="btn-delete" data-action="delete" title="Remover aula" aria-label="Remover aula ${escapeHtml(cls.name || '')}">
+          <img src="../../images/trash.svg" alt="" />
         </button>
       `;
       const deleteBtn = header.querySelector('[data-action="delete"]');
@@ -110,7 +133,7 @@
 
       const meta = document.createElement('div');
       meta.className = 'class-meta';
-      const days = (cls.days || []).join(', ');
+      const days = Array.isArray(cls.days) ? cls.days : [];
       const presence = presencePercent(cls);
 
       let startDate = '';
@@ -120,7 +143,7 @@
         endDate = cls.scheduleByDay.reduce((acc, s) => (!acc || s.date > acc ? s.date : acc), '');
       }
 
-      let timesHtml = '-';
+      let timesHtml = '<span class="class-empty-value">Horário não definido</span>';
       if (Array.isArray(cls.scheduleByDay) && cls.scheduleByDay.length) {
         const grouped = new Map();
         cls.scheduleByDay.forEach((s) => {
@@ -132,7 +155,7 @@
             const a = sl?.start || '';
             const b = sl?.end || '';
             if (!(a || b)) return;
-            const range = `${a || '--:--'}-${b || '--:--'}`;
+            const range = `${a || '--:--'} – ${b || '--:--'}`;
             if (!grouped.has(dow)) grouped.set(dow, []);
             const arr = grouped.get(dow);
             if (!arr.includes(range)) arr.push(range);
@@ -148,16 +171,36 @@
             rows.push(`<div class="times-row"><div class="wday">${dayLabel}</div><div class="time">${t}</div></div>`);
           });
         });
-        timesHtml = rows.length ? `<div class="times-list">${rows.join('')}</div>` : '-';
+        timesHtml = rows.length ? `<div class="times-list">${rows.join('')}</div>` : timesHtml;
       }
 
       meta.innerHTML = `
-        <div><div class="label">Dias</div><div>${days || '-'}</div></div>
-        <div class="horarios-cell"><div class="label">Horários</div>${timesHtml}</div>
-        <div><div class="label">Data início</div><div>${startDate || '-'}</div></div>
-        <div><div class="label">Data fim</div><div>${endDate || '-'}</div></div>
-        <div><div class="label">Nota média</div><div>${cls.averageGrade ?? '-'}</div></div>
-        <div><div class="label">Presença</div><div class="presence">${presence}%</div></div>
+        <div class="class-detail">
+          <div class="label">Dias</div>
+          <div class="class-day-chips">${days.length ? days.map((day) => `<span>${escapeHtml(day)}</span>`).join('') : '<span class="class-empty-value">Sem dias</span>'}</div>
+        </div>
+        <div class="class-detail horarios-cell">
+          <div class="label">Horários</div>
+          ${timesHtml}
+        </div>
+        <div class="class-detail">
+          <div class="label">Data início</div>
+          <div>${formatDate(startDate)}</div>
+        </div>
+        <div class="class-detail">
+          <div class="label">Data fim</div>
+          <div>${formatDate(endDate)}</div>
+        </div>
+        <div class="metric-card grade-metric">
+          <span>Nota média</span>
+          <div><strong>${cls.averageGrade != null && cls.averageGrade !== '-' ? escapeHtml(cls.averageGrade) : '—'}</strong>${cls.averageGrade != null && cls.averageGrade !== '-' ? '' : '<small>Sem notas</small>'}</div>
+        </div>
+        <div class="metric-card presence-metric">
+          <span>Presença</span>
+          <strong>${presence}%</strong>
+          <small>${Number(cls.absences) || 0} ${(Number(cls.absences) || 0) === 1 ? 'falta' : 'faltas'}</small>
+          <div class="presence-bar"><span style="width: ${presence}%"></span></div>
+        </div>
       `;
       card.appendChild(meta);
 
@@ -263,7 +306,8 @@
             try {
               await apiEvents(`/${event.eventId}`, { method: 'DELETE' });
               loadClassEvents(classId, container);
-              try { await computeClassAverages(); } catch {}
+              state.events = state.events.filter((item) => item.eventId !== event.eventId);
+              computeClassAverages(state.events);
             } catch (err) {
               console.error('Erro ao deletar evento', err);
               alert('Erro ao deletar evento');
@@ -806,9 +850,7 @@
     return res.json();
   }
 
-  async function computeClassAverages() {
-    // Busca todos os eventos e calcula média ponderada por aula
-    const events = await apiEvents('', { method: 'GET' });
+  function computeClassAverages(events = state.events) {
     const byClass = new Map();
     for (const ev of Array.isArray(events) ? events : []) {
       const gradeRaw = ev?.grade;
@@ -833,13 +875,17 @@
   }
 
   async function loadClasses() {
-    const data = await api('', { method: 'GET' });
+    const [data, events] = await Promise.all([
+      api('', { method: 'GET' }),
+      apiEvents('', { method: 'GET' }),
+    ]);
     const sorted = Array.isArray(data)
       ? [...data].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR', { sensitivity: 'base' }))
       : [];
     state.classes = sorted;
+    state.events = Array.isArray(events) ? events : [];
     try {
-      await computeClassAverages();
+      computeClassAverages(events);
     } catch (e) {
       render();
     }
@@ -860,11 +906,26 @@
   }
 
   async function incrementAbsence(cls) {
-    const abs = (cls.absences || 0) + 1;
+    const previousAbsences = Number(cls.absences) || 0;
+    const classIndex = state.classes.findIndex((item) => item.classId === cls.classId);
+    if (classIndex < 0) return;
+
+    const previousClass = state.classes[classIndex];
+    state.classes[classIndex] = { ...previousClass, absences: previousAbsences + 1 };
+    render();
+
     try {
-      await updateClass(cls.classId, { ...cls, absences: abs });
-      await loadClasses();
+      const updated = await updateClass(cls.classId, {
+        ...cls,
+        absences: previousAbsences + 1,
+      });
+      const index = state.classes.findIndex((item) => item.classId === cls.classId);
+      if (index >= 0) {
+        state.classes[index] = { ...state.classes[index], ...updated };
+      }
     } catch (err) {
+      state.classes[classIndex] = previousClass;
+      render();
       console.error('Erro ao adicionar falta', err);
       alert('Erro ao adicionar falta');
     }
@@ -1032,13 +1093,14 @@
         color: fd.get('color'),
       };
       try {
-        await apiEvents('', { method: 'POST', body: JSON.stringify(payload) });
+        const created = await apiEvents('', { method: 'POST', body: JSON.stringify(payload) });
+        state.events.push(created);
         backdrop.remove();
         const eventsListEl = document.querySelector('[data-role="events-list"]');
         if (eventsListEl) {
           await loadClassEvents(cls.classId, eventsListEl);
         }
-        try { await computeClassAverages(); } catch {}
+        computeClassAverages(state.events);
       } catch (err) {
         console.error('Erro ao criar evento', err);
         alert('Erro ao criar evento');
@@ -1164,10 +1226,11 @@
       };
       
       try {
-        await apiEvents(`/${event.eventId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        const updated = await apiEvents(`/${event.eventId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        state.events = state.events.map((item) => item.eventId === event.eventId ? updated : item);
         backdrop.remove();
         loadClassEvents(classId, eventsContainer);
-        try { await computeClassAverages(); } catch {}
+        computeClassAverages(state.events);
       } catch (err) {
         console.error('Erro ao editar evento', err);
         alert('Erro ao editar evento');

@@ -53,7 +53,7 @@ function toClass(row) {
 async function listClasses(userId) {
   const { data, error } = await getSupabase()
     .from('classes')
-    .select()
+    .select('id, user_id, name, days, schedule, schedule_by_day, total_classes, max_absences, min_presence, average_grade, events, absences, created_at, updated_at')
     .eq('user_id', userId)
     .order('created_at')
     .order('id');
