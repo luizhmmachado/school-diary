@@ -1,8 +1,5 @@
 const { v4: uuid } = require('uuid');
-const { PutCommand, QueryCommand, UpdateCommand, DeleteCommand } = require('@aws-sdk/lib-dynamodb');
-const { dynamo } = require('../config/dbClient');
-
-const TABLE = process.env.DYNAMODB_CLASSES_TABLE || 'school-diary-classes';
+const { getSupabase } = require('../config/dbClient');
 
 function now() {
   return new Date().toISOString();
@@ -32,80 +29,101 @@ function normalizeClassInput(payload = {}) {
   };
 }
 
-async function listClasses(userId) {
-  const params = {
-    TableName: TABLE,
-    KeyConditionExpression: 'userId = :uid',
-    ExpressionAttributeValues: {
-      ':uid': userId,
-    },
+function toClass(row) {
+  if (!row) return null;
+
+  return {
+    userId: row.user_id,
+    classId: row.id,
+    name: row.name,
+    days: row.days || [],
+    schedule: row.schedule || '',
+    scheduleByDay: row.schedule_by_day || [],
+    totalClasses: Number(row.total_classes) || 0,
+    maxAbsences: row.max_absences === null ? null : Number(row.max_absences),
+    minPresence: row.min_presence === null ? null : Number(row.min_presence),
+    averageGrade: row.average_grade === null ? null : Number(row.average_grade),
+    events: row.events || [],
+    absences: Number(row.absences) || 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
-  const res = await dynamo.send(new QueryCommand(params));
-  return res.Items || [];
+}
+
+async function listClasses(userId) {
+  const { data, error } = await getSupabase()
+    .from('classes')
+    .select()
+    .eq('user_id', userId)
+    .order('created_at')
+    .order('id');
+
+  if (error) throw error;
+  return data.map(toClass);
 }
 
 async function createClass(userId, payload) {
   const data = normalizeClassInput(payload);
-  const item = {
-    userId,
-    classId: uuid(),
-    ...data,
-    createdAt: now(),
-    updatedAt: now(),
-  };
-  await dynamo.send(new PutCommand({ TableName: TABLE, Item: item }));
-  return item;
+  const createdAt = now();
+  const { data: createdClass, error } = await getSupabase()
+    .from('classes')
+    .insert({
+      id: uuid(),
+      user_id: userId,
+      name: data.name,
+      days: data.days,
+      schedule: data.schedule,
+      schedule_by_day: data.scheduleByDay,
+      total_classes: data.totalClasses,
+      max_absences: data.maxAbsences,
+      min_presence: data.minPresence,
+      average_grade: data.averageGrade,
+      events: data.events,
+      absences: data.absences,
+      created_at: createdAt,
+      updated_at: createdAt,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return toClass(createdClass);
 }
 
 async function updateClass(userId, classId, payload) {
   const data = normalizeClassInput(payload);
-  const updates = {
-    '#name': 'name',
-    days: data.days,
-    schedule: data.schedule,
-    scheduleByDay: data.scheduleByDay,
-    totalClasses: data.totalClasses,
-    maxAbsences: data.maxAbsences,
-    minPresence: data.minPresence,
-    averageGrade: data.averageGrade,
-    events: data.events,
-    absences: data.absences,
-    updatedAt: now(),
-  };
+  const { data: updatedClass, error } = await getSupabase()
+    .from('classes')
+    .update({
+      name: data.name,
+      days: data.days,
+      schedule: data.schedule,
+      schedule_by_day: data.scheduleByDay,
+      total_classes: data.totalClasses,
+      max_absences: data.maxAbsences,
+      min_presence: data.minPresence,
+      average_grade: data.averageGrade,
+      events: data.events,
+      absences: data.absences,
+      updated_at: now(),
+    })
+    .eq('user_id', userId)
+    .eq('id', classId)
+    .select()
+    .single();
 
-  const setParts = ['#name = :name', 'days = :days', 'schedule = :schedule', 'scheduleByDay = :scheduleByDay', 'totalClasses = :totalClasses', 'maxAbsences = :maxAbsences', 'minPresence = :minPresence', 'averageGrade = :averageGrade', 'events = :events', 'absences = :absences', 'updatedAt = :updatedAt'];
-
-  const params = {
-    TableName: TABLE,
-    Key: { userId, classId },
-    UpdateExpression: `SET ${setParts.join(', ')}`,
-    ExpressionAttributeNames: { '#name': 'name' },
-    ExpressionAttributeValues: {
-      ':name': data.name,
-      ':days': data.days,
-      ':schedule': data.schedule,
-      ':scheduleByDay': data.scheduleByDay,
-      ':totalClasses': data.totalClasses,
-      ':maxAbsences': data.maxAbsences,
-      ':minPresence': data.minPresence,
-      ':averageGrade': data.averageGrade,
-      ':events': data.events,
-      ':absences': data.absences,
-      ':updatedAt': updates.updatedAt,
-    },
-    ReturnValues: 'ALL_NEW',
-  };
-
-  const res = await dynamo.send(new UpdateCommand(params));
-  return res.Attributes;
+  if (error) throw error;
+  return toClass(updatedClass);
 }
 
 async function deleteClass(userId, classId) {
-  const params = {
-    TableName: TABLE,
-    Key: { userId, classId },
-  };
-  await dynamo.send(new DeleteCommand(params));
+  const { error } = await getSupabase()
+    .from('classes')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', classId);
+
+  if (error) throw error;
   return { success: true };
 }
 

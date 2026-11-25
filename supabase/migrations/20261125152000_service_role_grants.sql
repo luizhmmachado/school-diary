@@ -1,0 +1,4 @@
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE classes TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE events TO service_role;

@@ -1,8 +1,5 @@
 const { v4: uuid } = require('uuid');
-const { PutCommand, QueryCommand, UpdateCommand, DeleteCommand } = require('@aws-sdk/lib-dynamodb');
-const { dynamo } = require('../config/dbClient');
-
-const TABLE = process.env.DYNAMODB_EVENTS_TABLE || 'school-diary-events';
+const { getSupabase } = require('../config/dbClient');
 
 function now() {
   return new Date().toISOString();
@@ -20,71 +17,94 @@ function normalize(payload = {}) {
   };
 }
 
+function toEvent(row) {
+  if (!row) return null;
+
+  return {
+    userId: row.user_id,
+    eventId: row.id,
+    classId: row.class_id,
+    name: row.name,
+    weight: row.weight === null ? null : Number(row.weight),
+    grade: row.grade === null ? null : Number(row.grade),
+    date: row.event_date,
+    time: row.event_time,
+    color: row.color,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 async function createEvent(userId, payload) {
   const data = normalize(payload);
-  const item = {
-    userId,
-    eventId: uuid(),
-    classId: data.classId,
-    name: data.name,
-    weight: data.weight,
-    grade: data.grade,
-    date: data.date,
-    time: data.time,
-    color: data.color,
-    createdAt: now(),
-  };
-  await dynamo.send(new PutCommand({ TableName: TABLE, Item: item }));
-  return item;
+  const createdAt = now();
+  const { data: createdEvent, error } = await getSupabase()
+    .from('events')
+    .insert({
+      id: uuid(),
+      user_id: userId,
+      class_id: data.classId,
+      name: data.name,
+      weight: data.weight,
+      grade: data.grade,
+      event_date: data.date,
+      event_time: data.time,
+      color: data.color,
+      created_at: createdAt,
+      updated_at: createdAt,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return toEvent(createdEvent);
 }
 
 async function updateEvent(userId, eventId, payload) {
   const data = normalize(payload);
-  const params = {
-    TableName: TABLE,
-    Key: { userId, eventId },
-    UpdateExpression: 'SET #name = :name, classId = :classId, #weight = :weight, #grade = :grade, #date = :date, #time = :time, #color = :color, updatedAt = :updatedAt',
-    ExpressionAttributeNames: {
-      '#name': 'name',
-      '#weight': 'weight',
-      '#grade': 'grade',
-      '#date': 'date',
-      '#time': 'time',
-      '#color': 'color',
-    },
-    ExpressionAttributeValues: {
-      ':name': data.name,
-      ':classId': data.classId,
-      ':weight': data.weight,
-      ':grade': data.grade,
-      ':date': data.date,
-      ':time': data.time,
-      ':color': data.color,
-      ':updatedAt': now(),
-    },
-    ReturnValues: 'ALL_NEW',
-  };
-  const res = await dynamo.send(new UpdateCommand(params));
-  return res.Attributes;
+  const { data: updatedEvent, error } = await getSupabase()
+    .from('events')
+    .update({
+      class_id: data.classId,
+      name: data.name,
+      weight: data.weight,
+      grade: data.grade,
+      event_date: data.date,
+      event_time: data.time,
+      color: data.color,
+      updated_at: now(),
+    })
+    .eq('user_id', userId)
+    .eq('id', eventId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return toEvent(updatedEvent);
 }
 
 async function listEventsByUser(userId) {
-  const params = {
-    TableName: TABLE,
-    KeyConditionExpression: 'userId = :uid',
-    ExpressionAttributeValues: {
-      ':uid': userId,
-    },
-  };
-  const res = await dynamo.send(new QueryCommand(params));
-  return res.Items || [];
+  const { data, error } = await getSupabase()
+    .from('events')
+    .select()
+    .eq('user_id', userId)
+    .order('event_date')
+    .order('event_time')
+    .order('created_at')
+    .order('id');
+
+  if (error) throw error;
+  return data.map(toEvent);
 }
 
 async function deleteEvent(userId, eventId) {
-  await dynamo.send(new DeleteCommand({
-    TableName: TABLE,
-    Key: { userId, eventId },
-  }));
+  const { error } = await getSupabase()
+    .from('events')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', eventId);
+
+  if (error) throw error;
 }
 
 module.exports = {

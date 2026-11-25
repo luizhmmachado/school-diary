@@ -7,7 +7,7 @@ const {
   createOrUpdateUser,
   getUserByEmail,
   getUserByGoogleId,
-} = require('../config/dynamodb');
+} = require('../config/supabase');
 
 const router = express.Router();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);

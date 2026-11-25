@@ -5,12 +5,9 @@ function detectApiUrl() {
     const fromMeta = (typeof document !== 'undefined')
       ? (document.querySelector('meta[name="api-url"]')?.content || null)
       : null;
-    const fromStorage = (typeof localStorage !== 'undefined')
-      ? (localStorage.getItem('sd-api-url') || null)
-      : null;
-    return fromWindow || fromMeta || fromStorage || 'https://school-diary-production.up.railway.app/api';
+    return fromWindow || fromMeta || '/api';
   } catch {
-    return 'https://school-diary-production.up.railway.app/api';
+    return '/api';
   }
 }
 
@@ -66,17 +63,6 @@ function getOrCreateUserId() {
 }
 
 window.SessionManager = { getSession, setSession, clearSession, getOrCreateUserId };
-
-window.setApiUrl = function(url) {
-  if (typeof localStorage === 'undefined') return;
-  if (url && typeof url === 'string') {
-    localStorage.setItem('sd-api-url', url);
-  } else {
-    localStorage.removeItem('sd-api-url');
-  }
-  // Atualiza a página para usar a nova configuração
-  try { window.location.reload(); } catch {}
-}
 
 // Variáveis CSS
 function cssVar(name, fallback = '') {

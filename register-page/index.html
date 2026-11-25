@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>School Diary - Cadastro</title>
     <link rel="stylesheet" href="style.css">
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
 <body>
@@ -52,17 +51,33 @@
             <h4>Ou</h4>
 
             <div class="google-btn-wrapper">
-                <div id="g_id_onload"
-                    data-client_id="375197639266-bchbffs8chahjdn2amo4j250acd1dght.apps.googleusercontent.com"
-                    data-callback="handleGoogleLogin">
-                </div>
-                <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline"
-                    data-text="signin_with" data-shape="rectangular" data-logo_alignment="left" data-width="100%">
-                </div>
+                <div id="google-signin-button"></div>
             </div>
         </form>
     </div>
+    <script src="/api/config.js"></script>
     <script src="../functions.js"></script>
+    <script>
+        window.initializeGoogleLogin = function() {
+            window.google.accounts.id.initialize({
+                client_id: window.ENV.GOOGLE_CLIENT_ID,
+                callback: handleGoogleLogin,
+                ux_mode: 'popup',
+            });
+            window.google.accounts.id.renderButton(
+                document.getElementById('google-signin-button'),
+                {
+                    type: 'standard',
+                    size: 'large',
+                    theme: 'outline',
+                    text: 'signin_with',
+                    shape: 'rectangular',
+                    logo_alignment: 'left',
+                }
+            );
+        };
+    </script>
+    <script src="https://accounts.google.com/gsi/client" onload="initializeGoogleLogin()" async defer></script>
     <script src="index.js"></script>
 </body>
 
