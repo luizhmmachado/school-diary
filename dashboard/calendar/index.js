@@ -48,6 +48,35 @@
 
   function capFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
+  function getCalendarItems(includeClassSessions = true) {
+    const classItems = [];
+
+    state.classes.forEach((cls) => {
+      const schedule = Array.isArray(cls.scheduleByDay) ? cls.scheduleByDay : [];
+      schedule.forEach((day) => {
+        if (!day?.date) return;
+        const slots = Array.isArray(day.slots) && day.slots.length
+          ? day.slots
+          : [{ start: day.start || '', end: day.end || '' }];
+
+        slots.forEach((slot, index) => {
+          classItems.push({
+            eventId: `class-${cls.classId}-${day.date}-${index}`,
+            classId: cls.classId,
+            name: cls.name || 'Aula',
+            date: day.date,
+            time: slot.start || '',
+            endTime: slot.end || '',
+            color: 'blue-alert',
+            isClassSession: true,
+          });
+        });
+      });
+    });
+
+    return includeClassSessions ? [...state.events, ...classItems] : [...state.events];
+  }
+
   async function apiCall(url, options = {}) {
     const res = await fetch(url, {
       ...options,
@@ -102,7 +131,7 @@
     for (let d = 1; d <= last.getDate(); d++) {
       const day = new Date(y, m, d);
       const iso = fmtISO(day);
-      const dayEvents = state.events.filter(e => e.date === iso).sort((a, b) => {
+      const dayEvents = getCalendarItems().filter(e => e.date === iso).sort((a, b) => {
         const timeA = a.time || '00:00';
         const timeB = b.time || '00:00';
         return timeA.localeCompare(timeB);
@@ -137,7 +166,7 @@
                 <div class="event-bag-icon">${initials || 'A'}</div>
                 <div class="event-title-time">
                   <div class="event-name">${event.name}</div>
-                  ${event.time ? `<div class="event-time">${event.time}</div>` : ''}
+                  ${event.time ? `<div class="event-time">${event.time}${event.endTime ? ` - ${event.endTime}` : ''}</div>` : ''}
                 </div>
               </div>
               
@@ -152,9 +181,11 @@
                 <div class="event-pills">
                   ${gradeHtml}
                 </div>
-                <button type="button" class="event-more" data-event-id="${event.eventId}" title="Opções">
-                  <img src="../../images/more.svg" alt="Menu">
-                </button>
+                ${event.isClassSession ? '' : `
+                  <button type="button" class="event-more" data-event-id="${event.eventId}" title="Opções">
+                    <img src="../../images/more.svg" alt="Menu">
+                  </button>
+                `}
               </div>
             </div>
           `;
@@ -276,7 +307,7 @@
     const currentMonth = state.monthCursor.getMonth();
     const currentYear = state.monthCursor.getFullYear();
     
-    const futureEvents = state.events.filter(e => {
+    const futureEvents = getCalendarItems(false).filter(e => {
       if (!e.date) return false;
       const eventDate = new Date(e.date + 'T00:00:00');
       return eventDate >= today && eventDate.getMonth() === currentMonth && eventDate.getFullYear() === currentYear;
@@ -332,20 +363,24 @@
               <span class="future-event-name">${event.name}</span>
               <span class="future-event-time-left">${timeLeftText}</span>
             </div>
-            <span class="future-event-date">${eventDateFormatted}${eventTimeFormatted ? ' • ' + eventTimeFormatted : ''}</span>
+            <span class="future-event-date">${eventDateFormatted}${eventTimeFormatted ? ` • ${eventTimeFormatted}${event.endTime ? ` - ${event.endTime}` : ''}` : ''}</span>
           </div>
         </div>
-        <div class="future-event-row-2">
-          <button type="button" class="future-event-more" data-event-id="${event.eventId}" title="Editar evento">
-            <img src="../../images/more.svg" alt="Mais">
-          </button>
-        </div>
+        ${event.isClassSession ? '' : `
+          <div class="future-event-row-2">
+            <button type="button" class="future-event-more" data-event-id="${event.eventId}" title="Editar evento">
+              <img src="../../images/more.svg" alt="Mais">
+            </button>
+          </div>
+        `}
       `;
       
       const moreBtn = eventCard.querySelector('.future-event-more');
-      moreBtn.addEventListener('click', () => {
-        openEventOptionsModal(event);
-      });
+      if (moreBtn) {
+        moreBtn.addEventListener('click', () => {
+          openEventOptionsModal(event);
+        });
+      }
       
       eventsBody.appendChild(eventCard);
     });
@@ -572,8 +607,10 @@
 
   hookNav();
   (async () => {
-    await loadEvents();
-    await loadClasses();
+    await Promise.all([
+      loadEvents(),
+      loadClasses(),
+    ]);
     renderWeek();
     renderMonth();
     renderMonthPills();
