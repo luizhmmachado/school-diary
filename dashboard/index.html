@@ -8,9 +8,110 @@
 </head>
 <body>
     <app-layout>
+        <section class="dashboard-page">
+            <header class="dashboard-header">
+                <div>
+                    <p class="eyebrow">Visão geral</p>
+                    <h1>Dashboard</h1>
+                    <p>Uma visão clara do seu dia e da sua semana.</p>
+                </div>
+                <div class="dashboard-header-actions">
+                    <time class="today-chip" id="dashboard-today"></time>
+                    <button type="button" class="primary-button" data-action="new-event">
+                        <img src="../images/plus.svg" alt="">
+                        Novo evento
+                    </button>
+                </div>
+            </header>
+
+            <section class="summary-grid" aria-label="Resumo do dia">
+                <article class="summary-card">
+                    <div class="summary-icon blue"><img src="../images/clock.svg" alt=""></div>
+                    <div><strong id="events-today-count">0</strong><span>Eventos hoje</span></div>
+                </article>
+                <article class="summary-card">
+                    <div class="summary-icon yellow"><img src="../images/calendar.svg" alt=""></div>
+                    <div><strong id="events-week-count">0</strong><span>Eventos nesta semana</span></div>
+                </article>
+                <article class="summary-card">
+                    <div class="summary-icon green"><img src="../images/book.svg" alt=""></div>
+                    <div><strong id="classes-count">0</strong><span id="classes-count-label">Aulas cadastradas</span></div>
+                </article>
+                <article class="summary-card">
+                    <div class="summary-icon red"><img src="../images/check.svg" alt=""></div>
+                    <div><strong id="presence-rate">100%</strong><span id="presence-label">Presença média</span></div>
+                </article>
+            </section>
+
+            <div class="dashboard-grid">
+                <section class="dashboard-card today-events">
+                    <header class="card-header">
+                        <div>
+                            <h2>Hoje</h2>
+                            <p id="today-date-label"></p>
+                        </div>
+                        <span class="count-chip" id="today-events-label">0 eventos</span>
+                    </header>
+                    <div class="timeline-list" id="today-events-list"></div>
+                </section>
+
+                <section class="dashboard-card quick-actions">
+                    <header class="card-header">
+                        <div>
+                            <h2>Ações rápidas</h2>
+                            <p>Mais organização, menos cliques.</p>
+                        </div>
+                    </header>
+                    <div class="quick-action-list">
+                        <button type="button" class="quick-action dark" data-action="new-event">
+                            <span class="action-icon"><img src="../images/plus.svg" alt=""></span>
+                            <span><strong>Adicionar evento</strong><small>Crie um compromisso ou lembrete.</small></span>
+                            <span aria-hidden="true">→</span>
+                        </button>
+                        <button type="button" class="quick-action" data-action="new-class">
+                            <span class="action-icon"><img src="../images/book.svg" alt=""></span>
+                            <span><strong>Cadastrar aula</strong><small>Organize os horários do semestre.</small></span>
+                            <span aria-hidden="true">→</span>
+                        </button>
+                        <button type="button" class="quick-action" data-action="register-absence">
+                            <span class="action-icon"><img src="../images/check.svg" alt=""></span>
+                            <span><strong>Registrar falta</strong><small>Mantenha sua presença em dia.</small></span>
+                            <span aria-hidden="true">→</span>
+                        </button>
+                    </div>
+                </section>
+
+                <section class="dashboard-card week-events">
+                    <header class="card-header">
+                        <div>
+                            <h2>Nesta semana</h2>
+                            <p id="week-range-label"></p>
+                        </div>
+                        <a href="/dashboard/calendar/">Ver calendário <span aria-hidden="true">→</span></a>
+                    </header>
+                    <div class="week-list" id="week-events-list"></div>
+                </section>
+
+                <section class="dashboard-card month-card">
+                    <header class="month-header">
+                        <h2 id="mini-month-label"></h2>
+                        <div>
+                            <button type="button" data-action="previous-month" aria-label="Mês anterior">‹</button>
+                            <button type="button" data-action="next-month" aria-label="Próximo mês">›</button>
+                        </div>
+                    </header>
+                    <div class="mini-calendar-weekdays">
+                        <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+                    </div>
+                    <div class="mini-calendar" id="mini-calendar"></div>
+                    <div class="calendar-legend"><span></span>Dias com compromissos na agenda</div>
+                </section>
+            </div>
+        </section>
     </app-layout>
     <script src="../components/layout.js"></script>
     <script src="../components/sidebar.js"></script>
     <script src="../functions.js"></script>
+    <script src="index.js"></script>
 </body>
 </html>

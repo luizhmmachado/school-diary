@@ -34,10 +34,24 @@ app-sidebar {
     padding: 0 16px 16px 16px;
 }
 
+.brand {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .brand-logo {
-    height: 32px;
-    max-width: 160px;
+    width: 28px;
+    height: 28px;
     object-fit: contain;
+}
+
+.brand-name {
+    color: #151515;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .sidebar-toggle {
@@ -66,6 +80,11 @@ app-sidebar {
 }
 
 .layout.collapsed .brand-logo {
+    display: none;
+}
+
+.layout.collapsed .brand-name,
+.layout.collapsed .sidebar-footer {
     display: none;
 }
 
@@ -112,6 +131,7 @@ app-sidebar {
 }
 
 .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -130,8 +150,19 @@ app-sidebar {
 }
 
 .nav-item.active {
-    background: rgba(0, 0, 0, 0.12);
+    background: #ffffff;
     font-weight: 600;
+}
+
+.nav-item.active::before {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: #151515;
+    content: "";
 }
 
 .nav-icon {
@@ -167,4 +198,27 @@ app-sidebar {
     clip-path: inset(100%);
     position: absolute;
     left: -9999px;
+}
+
+.sidebar-footer {
+    margin: 0 24px 8px;
+    padding-top: 16px;
+    border-top: 1px solid #e6e7eb;
+}
+
+.sidebar-footer p,
+.sidebar-footer span {
+    margin: 0;
+}
+
+.sidebar-footer p {
+    color: #656975;
+    font-size: 11px;
+}
+
+.sidebar-footer span {
+    display: block;
+    margin-top: 4px;
+    color: #8b8e98;
+    font-size: 10px;
 }
