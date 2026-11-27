@@ -32,6 +32,12 @@ class AppSidebar extends HTMLElement {
             <span class="nav-label">Aulas</span>
           </a>
         </nav>
+        <div class="sidebar-profile">
+          <a href="#" class="nav-item" data-tab="profile">
+            <img src="/images/avatar.svg" alt="Perfil" class="nav-icon">
+            <span class="nav-label">Perfil</span>
+          </a>
+        </div>
         <footer class="sidebar-footer">
           <p>Seu semestre, organizado.</p>
           <span>2026 · 2º semestre</span>

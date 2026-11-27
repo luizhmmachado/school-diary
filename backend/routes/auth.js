@@ -7,7 +7,9 @@ const {
   createOrUpdateUser,
   getUserByEmail,
   getUserByGoogleId,
+  getUserById,
 } = require('../config/supabase');
+const { getSupabase } = require('../config/dbClient');
 
 const router = express.Router();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -20,8 +22,29 @@ function generateToken(user) {
       name: user.name,
     },
     process.env.JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '30d' }
   );
+}
+
+function publicUser(user) {
+  return {
+    userId: user.userId,
+    email: user.email,
+    name: user.name,
+    picture: user.picture,
+    authProvider: user.authProvider,
+  };
+}
+
+function verifyRequestToken(req) {
+  const header = req.header('authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match) return null;
+  try {
+    return jwt.verify(match[1], process.env.JWT_SECRET);
+  } catch (error) {
+    return null;
+  }
 }
 
 router.post('/google', async (req, res) => {
@@ -74,12 +97,7 @@ router.post('/google', async (req, res) => {
 
     res.json({
       success: true,
-      user: {
-        userId: user.userId,
-        email: user.email,
-        name: user.name,
-        picture: user.picture,
-      },
+      user: publicUser(user),
       token,
     });
   } catch (error) {
@@ -117,11 +135,7 @@ router.post('/login', async (req, res) => {
 
     res.json({
       success: true,
-      user: {
-        userId: user.userId,
-        email: user.email,
-        name: user.name,
-      },
+      user: publicUser(user),
       token,
     });
   } catch (error) {
@@ -163,11 +177,7 @@ router.post('/register', async (req, res) => {
 
     res.json({
       success: true,
-      user: {
-        userId: result.user.userId,
-        email: result.user.email,
-        name: result.user.name,
-      },
+      user: publicUser(result.user),
       token,
     });
   } catch (error) {
@@ -175,6 +185,77 @@ router.post('/register', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Erro ao criar conta',
+    });
+  }
+});
+
+router.get('/me', async (req, res) => {
+  const payload = verifyRequestToken(req);
+  if (!payload) {
+    return res.status(401).json({
+      success: false,
+      message: 'Sessão inválida ou expirada',
+    });
+  }
+
+  try {
+    const user = await getUserById(payload.userId);
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Usuário não encontrado',
+      });
+    }
+
+    res.json({
+      success: true,
+      user: publicUser(user),
+    });
+  } catch (error) {
+    console.error('Erro ao buscar usuário:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erro ao buscar usuário',
+    });
+  }
+});
+
+router.delete('/account', async (req, res) => {
+  const payload = verifyRequestToken(req);
+  if (!payload) {
+    return res.status(401).json({
+      success: false,
+      message: 'Sessão inválida ou expirada',
+    });
+  }
+
+  try {
+    const supabase = getSupabase();
+
+    const { error: eventsError } = await supabase
+      .from('events')
+      .delete()
+      .eq('user_id', payload.userId);
+    if (eventsError) throw eventsError;
+
+    const { error: classesError } = await supabase
+      .from('classes')
+      .delete()
+      .eq('user_id', payload.userId);
+    if (classesError) throw classesError;
+
+    const { error: userError } = await supabase
+      .from('users')
+      .delete()
+      .eq('id', payload.userId);
+    if (userError) throw userError;
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Erro ao remover conta:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erro ao remover conta',
     });
   }
 });

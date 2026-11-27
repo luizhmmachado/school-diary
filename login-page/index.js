@@ -1,3 +1,7 @@
+if (window.SessionManager?.redirectIfAuthenticated) {
+  window.SessionManager.redirectIfAuthenticated();
+}
+
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   

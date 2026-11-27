@@ -222,3 +222,171 @@ app-sidebar {
     color: #8b8e98;
     font-size: 10px;
 }
+.sidebar-profile {
+    padding: 8px 8px 0;
+    margin: 8px 8px 0;
+    border-top: 1px solid #e6e7eb;
+}
+
+.layout.collapsed .sidebar-profile {
+    padding: 8px 0 0;
+    margin: 8px 0 0;
+}
+
+.profile-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 1100;
+}
+
+.profile-modal {
+    width: min(420px, 100%);
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    color: #151515;
+}
+
+.profile-modal-loading {
+    margin: 0;
+    padding: 12px 0;
+    color: #656975;
+    font-size: 14px;
+    text-align: center;
+}
+
+.profile-modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.profile-modal-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #f1f2f5;
+    flex-shrink: 0;
+}
+
+.profile-modal-identity {
+    flex: 1;
+    min-width: 0;
+}
+
+.profile-modal-identity h3 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.profile-modal-identity p {
+    margin: 2px 0 6px;
+    color: #656975;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.profile-provider {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef0f4;
+    color: #4a4d57;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.profile-modal-close {
+    border: none;
+    background: transparent;
+    color: #656975;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+}
+
+.profile-modal-close:hover {
+    color: #151515;
+}
+
+.profile-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.profile-modal-hint,
+.profile-delete-warning {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #4a4d57;
+}
+
+.profile-delete-warning {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--red-alert);
+    color: #7a2018;
+}
+
+.profile-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.profile-btn {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    background: #fff;
+    color: #151515;
+    cursor: pointer;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.profile-btn:hover {
+    background: #f4f5f7;
+}
+
+.profile-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.profile-btn-ghost {
+    background: transparent;
+}
+
+.profile-btn-danger {
+    background: #b3261e;
+    border-color: #b3261e;
+    color: #fff;
+}
+
+.profile-btn-danger:hover {
+    background: #8f1d17;
+    border-color: #8f1d17;
+}
+
+.sidebar-profile + .sidebar-footer {
+    border-top: none;
+    padding-top: 8px;
+}

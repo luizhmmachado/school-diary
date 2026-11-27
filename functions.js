@@ -26,10 +26,12 @@ function readSession() {
 }
 
 function setSession(data = {}) {
+  const user = data.user || null;
   const session = {
     token: data.token || data.accessToken || data.idToken || null,
-    userId: data.userId || data.user?.id || data.user?.userId || data.user?.uid || data.email || data.id || null,
-    user: data.user || null,
+    userId: data.userId || user?.id || user?.userId || user?.uid || data.email || data.id || null,
+    user,
+    authProvider: data.authProvider || user?.authProvider || null,
   };
   if (!session.userId) {
     let uid = localStorage.getItem(USER_ID_KEY);
@@ -62,7 +64,215 @@ function getOrCreateUserId() {
   return uid;
 }
 
-window.SessionManager = { getSession, setSession, clearSession, getOrCreateUserId };
+function getAuthToken() {
+  const sess = readSession();
+  return sess?.token || null;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;',
+  })[character]);
+}
+
+async function redirectIfAuthenticated() {
+  const session = readSession();
+  if (!session?.token) return false;
+
+  try {
+    const res = await fetch(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+    });
+
+    if (res.status === 401) {
+      clearSession();
+      return false;
+    }
+
+    if (!res.ok) return false;
+
+    const data = await res.json();
+    if (!data?.success || !data.user) {
+      return false;
+    }
+
+    setSession({
+      token: session.token,
+      userId: data.user.userId,
+      user: data.user,
+      authProvider: data.user.authProvider,
+    });
+    window.location.replace('/dashboard/index.html');
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+function showDeleteConfirmation(modal, isGoogle) {
+  const body = modal.querySelector('[data-role="profile-body"]');
+  const actions = modal.querySelector('[data-role="profile-actions"]');
+  if (!body || !actions) return;
+
+  body.innerHTML = `
+    <p class="profile-delete-warning">
+      ${isGoogle ? 'Remover a conta Google' : 'Remover a conta'} apaga permanentemente seu perfil, aulas e eventos. Esta ação não pode ser desfeita.
+    </p>
+  `;
+  actions.innerHTML = `
+    <button type="button" class="profile-btn profile-btn-ghost" data-action="cancel-delete">Cancelar</button>
+    <button type="button" class="profile-btn profile-btn-danger" data-action="confirm-delete">Remover definitivamente</button>
+  `;
+
+  actions.querySelector('[data-action="cancel-delete"]').addEventListener('click', () => {
+    modal.closest('.profile-modal-backdrop')?.remove();
+  });
+
+  actions.querySelector('[data-action="confirm-delete"]').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = 'Removendo...';
+
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`${API_URL}/auth/account`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!res.ok && res.status !== 401) {
+        throw new Error('Falha ao remover conta');
+      }
+
+      clearSession();
+      localStorage.removeItem(USER_ID_KEY);
+      window.location.replace('/login-page/');
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = 'Remover definitivamente';
+      const warning = modal.querySelector('.profile-delete-warning');
+      if (warning) {
+        warning.textContent = 'Não foi possível remover a conta. Tente novamente.';
+      }
+    }
+  });
+}
+
+function openProfileModal() {
+  const session = readSession();
+  if (!session?.token) {
+    window.location.replace('/login-page/');
+    return;
+  }
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'profile-modal-backdrop';
+
+  const modal = document.createElement('div');
+  modal.className = 'profile-modal';
+  modal.innerHTML = '<p class="profile-modal-loading">Carregando perfil...</p>';
+
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+
+  const close = () => backdrop.remove();
+  backdrop.addEventListener('click', (event) => {
+    if (event.target === backdrop) close();
+  });
+
+  (async () => {
+    let user = session.user || {};
+    let provider = session.authProvider || user.authProvider || '';
+
+    try {
+      const res = await fetch(`${API_URL}/auth/me`, {
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+
+      if (res.status === 401) {
+        clearSession();
+        window.location.replace('/login-page/');
+        return;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && data.user) {
+          user = data.user;
+          provider = data.user.authProvider || provider;
+          setSession({
+            token: session.token,
+            userId: data.user.userId,
+            user: data.user,
+            authProvider: provider,
+          });
+        }
+      }
+    } catch (error) {
+      // Mantém os dados da sessão quando não for possível consultar a API.
+    }
+
+    const name = user?.name || 'Usuário';
+    const email = user?.email || '';
+    const picture = user?.picture || '/images/avatar.svg';
+    const isGoogle = provider === 'google';
+
+    modal.innerHTML = `
+      <header class="profile-modal-header">
+        <img class="profile-modal-avatar" src="${escapeHtml(picture)}" alt="Foto de perfil" data-role="profile-avatar">
+        <div class="profile-modal-identity">
+          <h3>${escapeHtml(name)}</h3>
+          <p>${escapeHtml(email)}</p>
+          <span class="profile-provider">${isGoogle ? 'Conta Google' : 'Conta com e-mail'}</span>
+        </div>
+        <button type="button" class="profile-modal-close" data-action="close" aria-label="Fechar">×</button>
+      </header>
+      <div class="profile-modal-body" data-role="profile-body">
+        <p class="profile-modal-hint">
+          ${isGoogle
+            ? 'Sua conta está conectada ao Google. Você pode remover a conta a qualquer momento.'
+            : 'Sua conta foi criada com e-mail e senha.'}
+        </p>
+      </div>
+      <div class="profile-modal-actions" data-role="profile-actions">
+        <button type="button" class="profile-btn profile-btn-ghost" data-action="logout">Sair</button>
+        <button type="button" class="profile-btn profile-btn-danger" data-action="delete">
+          ${isGoogle ? 'Remover conta Google' : 'Remover conta'}
+        </button>
+      </div>
+    `;
+
+    const avatar = modal.querySelector('[data-role="profile-avatar"]');
+    if (avatar) {
+      avatar.addEventListener('error', () => {
+        avatar.src = '/images/avatar.svg';
+      });
+    }
+
+    modal.querySelector('[data-action="close"]')?.addEventListener('click', close);
+    modal.querySelector('[data-action="logout"]')?.addEventListener('click', () => {
+      clearSession();
+      window.location.replace('/login-page/');
+    });
+    modal.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
+      showDeleteConfirmation(modal, isGoogle);
+    });
+  })();
+}
+
+window.SessionManager = {
+  getSession,
+  setSession,
+  clearSession,
+  getOrCreateUserId,
+  getAuthToken,
+  redirectIfAuthenticated,
+  openProfileModal,
+};
 
 // Variáveis CSS
 function cssVar(name, fallback = '') {
@@ -114,6 +324,9 @@ function initNavigation() {
       }else if (tab === 'classes') {
         e.preventDefault();
         window.location.href = '/dashboard/classes/';
+      }else if (tab === 'profile') {
+        e.preventDefault();
+        openProfileModal();
       }
     });
   });
