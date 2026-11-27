@@ -26,6 +26,18 @@
   };
 
   const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const DEFAULT_SEMESTER_MONTHS = 6;
+
+  function isoFromDate(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function defaultEndDateFrom(startIso) {
+    const start = isoToLocalDate(startIso);
+    if (isNaN(start)) return '';
+    const end = new Date(start.getFullYear(), start.getMonth() + DEFAULT_SEMESTER_MONTHS, start.getDate() - 1);
+    return isoFromDate(end);
+  }
 
   function isoToLocalDate(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
@@ -381,11 +393,12 @@
               </div>
               <div class="field">
                 <label>Data de início</label>
-                <input name="startDate" type="date" value="${cls?.scheduleByDay?.[0]?.date || ''}">
+                <input name="startDate" type="date" value="${state.startDate || ''}">
               </div>
+              ${cls ? `
               <div class="field">
                 <label>Data de término</label>
-                <input name="endDate" type="date" value="${cls?.scheduleByDay?.slice(-1)?.[0]?.date || ''}">
+                <input name="endDate" type="date" value="${state.endDate || ''}">
               </div>
               <div class="field">
                 <label>Nº de aulas previstas</label>
@@ -394,18 +407,19 @@
               <div class="field">
                 <label>Controle de presença</label>
                 <select name="presenceMode" data-role="presence-mode">
-                  <option value="maxAbsences" ${!cls || cls.maxAbsences !== null ? 'selected' : ''}>Faltas máximas</option>
-                  <option value="minPresence" ${cls?.minPresence !== null && cls?.maxAbsences === null ? 'selected' : ''}>% presença mínima</option>
+                  <option value="maxAbsences" ${cls.maxAbsences !== null ? 'selected' : ''}>Faltas máximas</option>
+                  <option value="minPresence" ${cls.minPresence !== null && cls.maxAbsences === null ? 'selected' : ''}>% presença mínima</option>
                 </select>
               </div>
               <div class="field" data-role="maxAbsences-field">
                 <label>Faltas máximas</label>
-                <input name="maxAbsences" type="number" min="0" value="${cls?.maxAbsences ?? ''}">
+                <input name="maxAbsences" type="number" min="0" value="${cls.maxAbsences ?? ''}">
               </div>
               <div class="field" data-role="minPresence-field" style="display: none;">
                 <label>% presença mínima</label>
-                <input name="minPresence" type="number" min="0" max="100" value="${cls?.minPresence ?? ''}">
+                <input name="minPresence" type="number" min="0" max="100" value="${cls.minPresence ?? ''}">
               </div>
+              ` : ''}
             </div>
             <div class="form-grid full">
               <div class="field">
@@ -452,6 +466,7 @@
     const minPresField = modal.querySelector('[data-role="minPresence-field"]');
 
     function updatePresenceFields() {
+      if (!presenceModeSelect || !maxAbsField || !minPresField) return;
       const mode = presenceModeSelect.value;
       if (mode === 'maxAbsences') {
         maxAbsField.style.display = '';
@@ -462,12 +477,16 @@
       }
     }
     updatePresenceFields();
-    presenceModeSelect.addEventListener('change', updatePresenceFields);
+    if (presenceModeSelect) {
+      presenceModeSelect.addEventListener('change', updatePresenceFields);
+    }
 
     renderWeekdayPills(pillsEl, summaryEl);
     renderDaySummary(summaryEl);
     startInput.addEventListener('change', (e) => { state.startDate = e.target.value; renderDaySummary(summaryEl); });
-    endInput.addEventListener('change', (e) => { state.endDate = e.target.value; renderDaySummary(summaryEl); });
+    if (endInput) {
+      endInput.addEventListener('change', (e) => { state.endDate = e.target.value; renderDaySummary(summaryEl); });
+    }
     if (addEventBtn) {
       addEventBtn.addEventListener('click', () => {
         if (cls) openEventModal(cls); else openDraftEventModal();
@@ -477,8 +496,17 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const formData = new FormData(form);
-      if (!state.startDate || !state.endDate) {
-        alert('Selecione datas de início e término');
+      const isNew = !cls;
+      state.startDate = String(formData.get('startDate') || '');
+      state.endDate = isNew
+        ? defaultEndDateFrom(state.startDate)
+        : String(formData.get('endDate') || '');
+      if (!state.startDate) {
+        alert('Selecione a data de início');
+        return;
+      }
+      if (!state.endDate) {
+        alert('Selecione a data de término');
         return;
       }
       const dStart = isoToLocalDate(state.startDate);
@@ -505,9 +533,9 @@
         name: formData.get('name'),
           days: Array.from(state.weekdays).sort((a,b)=>a-b).map(i => WEEKDAYS[i]),
           scheduleByDay,
-        totalClasses: formData.get('totalClasses'),
-        maxAbsences: mode === 'maxAbsences' ? formData.get('maxAbsences') : null,
-        minPresence: mode === 'minPresence' ? formData.get('minPresence') : null,
+        totalClasses: isNew ? 0 : formData.get('totalClasses'),
+        maxAbsences: isNew ? null : (mode === 'maxAbsences' ? formData.get('maxAbsences') : null),
+        minPresence: isNew ? null : (mode === 'minPresence' ? formData.get('minPresence') : null),
         events: (formData.get('events') || '').split(',').map(s => s.trim()).filter(Boolean),
         absences: cls?.absences || 0,
       };
